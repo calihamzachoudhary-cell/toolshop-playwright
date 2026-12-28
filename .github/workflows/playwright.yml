@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch: # "Run workflow" button in the Actions tab
+  workflow_dispatch:
   schedule:
-    - cron: "0 6 * * 1-5" # nightly regression, weekdays 06:00 UTC
+    - cron: "0 6 * * 1-5"
 
 jobs:
   e2e:
@@ -50,6 +50,17 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
+      - name: Wait for UI and API
+        run: |
+          for i in $(seq 1 60); do
+            ui=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4200 || true)
+            api=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8091/products || true)
+            echo "try $i: UI=$ui API=$api"
+            if [ "$ui" = "200" ] && [ "$api" = "200" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "App did not become ready"; exit 1
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -67,15 +78,7 @@ jobs:
       - name: App logs on failure
         if: failure()
         working-directory: toolshop
-        run: docker compose -f docker-compose.prod.yml logs --tail=100
-
-      - name: Wait for UI and API
         run: |
-          for i in $(seq 1 60); do
-            ui=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4200 || true)
-            api=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8091/products || true)
-            echo "try $i: UI=$ui API=$api"
-            if [ "$ui" = "200" ] && [ "$api" = "200" ]; then exit 0; fi
-            sleep 5
-          done
-          echo "App did not become ready"; exit 1
+          docker compose -f docker-compose.prod.yml ps -a
+          docker compose -f docker-compose.prod.yml logs --tail=50 web
+          docker compose -f docker-compose.prod.yml logs --tail=50 laravel-api
