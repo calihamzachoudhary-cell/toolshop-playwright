@@ -73,4 +73,12 @@ jobs:
         run: docker compose -f docker-compose.prod.yml logs --tail=100
 
       - name: Wait for UI and API
-        run: npx wait-on -t 300000 http://localhost:4200 http://localhost:8091/products
+        run: |
+          for i in $(seq 1 60); do
+            ui=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4200 || true)
+            api=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8091/products || true)
+            echo "try $i: UI=$ui API=$api"
+            if [ "$ui" = "200" ] && [ "$api" = "200" ]; then exit 0; fi
+            sleep 5
+          done
+          echo "App did not become ready"; exit 1
