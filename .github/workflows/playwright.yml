@@ -28,13 +28,24 @@ jobs:
 
       - name: Start app (Docker)
         working-directory: toolshop
-        run: docker compose -f docker-compose.prod.yml up --pull missing -d
+        run: |
+          cat > docker-compose.ci.yml <<'EOF'
+          services:
+            web:
+              image: toolshop-web-ci
+              build:
+                context: ./_docker
+                dockerfile: web.docker
+            cron:
+              profiles: ["disabled"]
+          EOF
+          docker compose -f docker-compose.prod.yml -f docker-compose.ci.yml up --build --pull missing -d
 
       - name: Seed database (retry until MariaDB is ready)
         working-directory: toolshop
         run: |
           for i in $(seq 1 20); do
-            docker compose -f docker-compose.prod.yml exec -T laravel-api php artisan migrate:fresh --seed && exit 0
+            docker compose -f docker-compose.prod.yml -f docker-compose.ci.yml exec -T laravel-api php artisan migrate:fresh --seed && exit 0
             echo "DB not ready, retry $i/20"; sleep 10
           done
           exit 1
@@ -79,6 +90,6 @@ jobs:
         if: failure()
         working-directory: toolshop
         run: |
-          docker compose -f docker-compose.prod.yml ps -a
-          docker compose -f docker-compose.prod.yml logs --tail=50 web
-          docker compose -f docker-compose.prod.yml logs --tail=50 laravel-api
+          docker compose -f docker-compose.prod.yml -f docker-compose.ci.yml ps -a
+          docker compose -f docker-compose.prod.yml -f docker-compose.ci.yml logs --tail=50 web
+          docker compose -f docker-compose.prod.yml -f docker-compose.ci.yml logs --tail=50 laravel-api
