@@ -50,9 +50,6 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
-      - name: Wait for UI and API
-        run: npx wait-on -t 300000 http://localhost:4200 http://localhost:8091/products
-
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
