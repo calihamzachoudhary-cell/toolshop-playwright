@@ -71,3 +71,6 @@ jobs:
         if: failure()
         working-directory: toolshop
         run: docker compose -f docker-compose.prod.yml logs --tail=100
+
+      - name: Wait for UI and API
+        run: npx wait-on -t 300000 -v http-get://localhost:4200 http-get://localhost:8091/products
